@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChevronLeft, ChevronRight, Cylinder, GripVertical, LayoutGrid, Maximize2, RotateCcw, Sparkles, X } from 'lucide-react';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface GalleryPhoto {
   id: string;
@@ -66,6 +70,38 @@ export function VisualsGallery() {
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [isCustomOrder, setIsCustomOrder] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  const galleryStageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = galleryStageRef.current;
+    if (!el) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        {
+          scale: 0.9,
+          y: 52,
+          rotateX: 7,
+          transformPerspective: 1200,
+          transformOrigin: '50% 100%',
+        },
+        {
+          scale: 1,
+          y: 0,
+          rotateX: 0,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 95%',
+            end: 'top 35%',
+            scrub: true,
+          },
+        }
+      );
+    }, galleryStageRef);
+    return () => ctx.revert();
+  }, []);
 
   useEffect(() => {
     const isDefault = photos.every((p, idx) => p.id === INITIAL_PHOTOS[idx].id);
@@ -207,6 +243,7 @@ export function VisualsGallery() {
           </div>
         </div>
 
+        <div ref={galleryStageRef}>
         {galleryMode === 'cylinder' ? (
           /* ===== 3D CYLINDER CAROUSEL (Interactive Drag-to-Spin) ===== */
           <div
@@ -392,6 +429,7 @@ export function VisualsGallery() {
           })}
         </div>
         )}
+        </div>
       </div>
 
       {/* Full-Screen Lightbox Modal */}

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Activity, ArrowUpRight, Camera, Flame, Maximize2, Pause, Play, RotateCcw, Sliders, Wind } from 'lucide-react';
+
+gsap.registerPlugin(ScrollTrigger);
 
 type CfdFieldMode = 'topology' | 'vorticity' | 'pressure' | 'thermal';
 type ObstacleType = 'cylinder' | 'airfoil' | 'none';
@@ -405,6 +409,38 @@ export function CfdTopologyLab() {
         container.removeChild(renderer.domElement);
       }
     };
+  }, []);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        {
+          scale: 0.86,
+          y: 64,
+          rotateX: 10,
+          transformPerspective: 1200,
+          transformOrigin: '50% 100%',
+          borderRadius: '44px',
+        },
+        {
+          scale: 1,
+          y: 0,
+          rotateX: 0,
+          borderRadius: '24px',
+          ease: 'none',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 95%',
+            end: 'top 28%',
+            scrub: true,
+          },
+        }
+      );
+    }, stageRef);
+    return () => ctx.revert();
   }, []);
 
   const handleExportPng = () => {
