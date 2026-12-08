@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
-export type HeroSimMode = 'liquid' | 'dither' | 'fluid';
+export type HeroSimMode = 'liquid' | 'dither' | 'distortion';
 
 interface HeroSimCanvasProps {
   mode: HeroSimMode;
@@ -12,7 +12,7 @@ interface HeroSimCanvasProps {
 const MODE_INDEX: Record<HeroSimMode, number> = {
   liquid: 4,
   dither: 0,
-  fluid: 1,
+  distortion: 1,
 };
 
 const TRAIL_COUNT = 12;
@@ -191,42 +191,41 @@ const FRAGMENT_SHADER = /* glsl */ `
       float star = step(0.9975, hash(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 0.8)));
       finalColor = mix(bgDark + star * 0.35, ink, bit);
     }
-    // MODE 1: FLUID SIMULATION
-    else if (uMode < 1.5) {
-      float n1 = noise(vUv * 6.0 + vec2(uTime * 0.35, -uTime * 0.2));
-      float n2 = noise(vUv * 12.0 - vec2(uTime * 0.25, uTime * 0.4));
-      vec2 flow = vec2(n1 - 0.5, n2 - 0.5) * (0.022 + cursorField * 0.065 + uVelocity * 0.05);
-
-      float ripple = sin(dist * 34.0 - uTime * 5.0) * cursorField * 0.015;
-      vec2 fUv = clamp(pUv + flow + vec2(ripple), 0.002, 0.998);
-
-      float r = texture2D(uTexture, clamp(fUv + vec2(0.004 * cursorField, 0.0), 0.002, 0.998)).r;
-      float g = texture2D(uTexture, fUv).g;
-      float b = texture2D(uTexture, clamp(fUv - vec2(0.004 * cursorField, 0.0), 0.002, 0.998)).b;
-      vec3 sampled = vec3(r, g, b);
-
-      vec3 cfdColor = mix(vec3(0.08, 0.35, 0.95), vec3(0.0, 0.95, 0.85), n1);
-      finalColor = mix(sampled * 0.82, cfdColor, cursorField * 0.34 + abs(ripple) * 8.0);
-    }
-    // MODE 2: EDITORIAL HALFTONE
-    else if (uMode < 2.5) {
-      float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
-      float angle = 0.55;
-      mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
-      float freq = mix(6.5, 4.5, cursorField);
-      vec2 cell = fract((rot * gl_FragCoord.xy) / freq) - 0.5;
-      float radius = sqrt(clamp(luma, 0.0, 1.0)) * 0.58;
-      float dotMask = smoothstep(radius + 0.05, radius - 0.05, length(cell));
-
-      vec3 paper = vec3(0.11, 0.115, 0.13);
-      vec3 ink = mix(vec3(0.92, 0.93, 0.95), vec3(0.27, 0.36, 0.91), cursorField * 0.85);
-      finalColor = mix(paper, ink, dotMask);
-    }
-    // MODE 3: EDITORIAL CLEAN
+    // MODE 1: LIQUID DISTORTION (Refractive Water/Mercury Warping + RGB Dispersion)
     else {
-      float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
-      vec3 desaturated = mix(vec3(luma), baseColor, 0.42);
-      finalColor = mix(vec3(0.56, 0.58, 0.59), desaturated, 0.78);
+      // Accumulate fluid normal displacement from cursor trail + organic fBM ripples
+      vec2 disp = vec2(0.0);
+      float spec = 0.0;
+      for (int i = 0; i < 12; i++) {
+        vec3 pt = uTrail[i];
+        if (pt.z > 0.01) {
+          vec2 delta = (vUv - pt.xy) * aspect;
+          float d = length(delta) + 0.001;
+          float ripple = sin(d * 28.0 - uTime * 6.0) * exp(-d * 6.5);
+          vec2 dir = delta / d;
+          float weight = pt.z * exp(-d * 4.5);
+          disp += dir * (weight * 0.042 + ripple * pt.z * 0.018);
+          spec += abs(ripple) * pt.z;
+        }
+      }
+
+      // Continuous subtle organic liquid surface wave
+      float wx = fbm(vUv * 4.5 + vec2(uTime * 0.28, -uTime * 0.22)) - 0.5;
+      float wy = fbm(vUv * 4.5 + vec2(-uTime * 0.24, uTime * 0.31) + 4.3) - 0.5;
+      disp += vec2(wx, wy) * (0.016 + cursorField * 0.032 + uVelocity * 0.024);
+
+      // Chromatic RGB dispersion along the liquid refraction vector
+      vec2 uvR = clamp(pUv + disp * 1.18, 0.002, 0.998);
+      vec2 uvG = clamp(pUv + disp * 1.00, 0.002, 0.998);
+      vec2 uvB = clamp(pUv + disp * 0.82, 0.002, 0.998);
+
+      float r = texture2D(uTexture, uvR).r;
+      float g = texture2D(uTexture, uvG).g;
+      float b = texture2D(uTexture, uvB).b;
+      vec3 distorted = vec3(r, g, b);
+
+      // Subtle glossy liquid highlight on active ripples
+      finalColor = distorted + vec3(0.45, 0.68, 1.0) * min(0.32, spec * 0.16);
     }
 
     float vig = smoothstep(1.25, 0.32, length(vUv - 0.5));

@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDownRight, Sparkles } from 'lucide-react';
 import { PROFILE } from '../data/portfolioData';
 import { HeroSimCanvas, type HeroSimMode } from './HeroSimCanvas';
 import { MagneticButton } from './MagneticButton';
 import { ScrambleText } from './ScrambleText';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface HeroSectionProps {
   onNavigate: (sectionId: string) => void;
@@ -14,11 +17,67 @@ interface HeroSectionProps {
 const SIM_MODES: { id: HeroSimMode; label: string; shortLabel: string }[] = [
   { id: 'liquid', label: 'Liquid Reveal', shortLabel: 'Liquid' },
   { id: 'dither', label: 'Bayer Dither', shortLabel: 'Dither' },
-  { id: 'fluid', label: 'Fluid CFD', shortLabel: 'Fluid' },
+  { id: 'distortion', label: 'Liquid Distortion', shortLabel: 'Distort' },
 ];
 
 export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
   const [simMode, setSimMode] = useState<HeroSimMode>('liquid');
+  const heroRef = useRef<HTMLElement>(null);
+  const wipeRef = useRef<HTMLDivElement>(null);
+  const scrollCurveRef = useRef<HTMLDivElement>(null);
+
+  // Curved Wipe transition when switching Hero shader modes
+  const handleModeChange = (nextMode: HeroSimMode) => {
+    if (nextMode === simMode) return;
+    const wipe = wipeRef.current;
+    if (!wipe) {
+      setSimMode(nextMode);
+      return;
+    }
+    gsap.killTweensOf(wipe);
+    gsap
+      .timeline()
+      .set(wipe, { yPercent: 105, borderTopLeftRadius: '50% 24%', borderTopRightRadius: '50% 24%', opacity: 1 })
+      .to(wipe, {
+        yPercent: 0,
+        borderTopLeftRadius: '0% 0%',
+        borderTopRightRadius: '0% 0%',
+        duration: 0.34,
+        ease: 'power3.inOut',
+        onComplete: () => setSimMode(nextMode),
+      })
+      .to(wipe, {
+        yPercent: -108,
+        borderBottomLeftRadius: '50% 24%',
+        borderBottomRightRadius: '50% 24%',
+        duration: 0.44,
+        ease: 'power3.inOut',
+      });
+  };
+
+  // Scroll-scrubbed Curved Wipe at the bottom of the Hero
+  useEffect(() => {
+    const hero = heroRef.current;
+    const curve = scrollCurveRef.current;
+    if (!hero || !curve) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        curve,
+        { height: 0 },
+        {
+          height: window.innerWidth < 768 ? 56 : 110,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: hero,
+            start: 'bottom bottom',
+            end: 'bottom 35%',
+            scrub: true,
+          },
+        }
+      );
+    }, heroRef);
+    return () => ctx.revert();
+  }, []);
 
   // Object Click Momentum on the 3D spinning globe
   const kickGlobe = (el: HTMLElement) => {
@@ -32,10 +91,19 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
   return (
     <section
       id="hero"
+      ref={heroRef}
       className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#1C1D20] text-white"
     >
       {/* Live WebGL Image Simulation Backdrop */}
       <HeroSimCanvas mode={simMode} imageSrc={PROFILE.photo} revealImageSrc="/photo-night.jpg" />
+
+      {/* Curved Wipe Curtain on Shader Switch */}
+      <div
+        ref={wipeRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[25] bg-[#0B0D14] opacity-0"
+        style={{ transform: 'translateY(105%)' }}
+      />
 
       {/* Top Block (Header + Mobile Compact Top Info so portrait center stays completely open) */}
       <div className="relative z-20 flex flex-col">
@@ -179,7 +247,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setSimMode(m.id)}
+                    onClick={() => handleModeChange(m.id)}
                     className={`light-sweep rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
                       active
                         ? 'bg-[#455CE9] text-white shadow-lg shadow-[#455CE9]/35'
@@ -206,7 +274,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setSimMode(m.id)}
+                  onClick={() => handleModeChange(m.id)}
                   className={`flex-1 rounded-full px-2 py-1 text-[10px] font-medium transition-all ${
                     active ? 'bg-[#455CE9] text-white shadow-sm' : 'text-white/75'
                   }`}
@@ -230,6 +298,15 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
             </h1>
           ))}
         </div>
+      </div>
+
+      {/* Scroll-Driven Curved Wipe Arc Rising Into 01 / Introduction */}
+      <div
+        ref={scrollCurveRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 bottom-0 left-0 z-30 h-0 w-full overflow-hidden"
+      >
+        <div className="absolute top-0 left-1/2 h-[700%] w-[150%] -translate-x-1/2 rounded-[50%] bg-[#111218] shadow-[0_-12px_40px_rgba(0,0,0,0.45)]" />
       </div>
     </section>
   );
