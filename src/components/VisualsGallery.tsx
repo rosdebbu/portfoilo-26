@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, GripVertical, Maximize2, RotateCcw, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, GripVertical, LayoutGrid, Maximize2, RotateCcw, Sparkles, X } from 'lucide-react';
 
 interface GalleryPhoto {
   id: string;
@@ -9,6 +9,7 @@ interface GalleryPhoto {
 }
 
 const INITIAL_PHOTOS: GalleryPhoto[] = [
+  { id: 'photo-night', src: '/photo-night.jpg', label: 'Night Street', date: 'Portrait' },
   { id: 'shot-01', src: '/gallery/shot-01.jpg', label: 'Night Frame 01', date: 'Jan 2025' },
   { id: 'shot-02', src: '/gallery/shot-02.jpg', label: 'Dawn Horizon', date: 'May 2025' },
   { id: 'shot-03', src: '/gallery/shot-03.jpg', label: 'Early Light', date: 'Oct 2025' },
@@ -27,9 +28,23 @@ const INITIAL_PHOTOS: GalleryPhoto[] = [
   { id: 'shot-16', src: '/gallery/shot-16.jpg', label: 'Late Afternoon', date: 'Oct 2026' },
 ];
 
-const STORAGE_KEY = 'debjit_gallery_order_v1';
+interface TrailCard {
+  uid: number;
+  src: string;
+  x: number;
+  y: number;
+  rot: number;
+  z: number;
+}
+
+const STORAGE_KEY = 'debjit_gallery_order_v2';
 
 export function VisualsGallery() {
+  const [galleryMode, setGalleryMode] = useState<'masonry' | 'trail'>('masonry');
+  const [trailCards, setTrailCards] = useState<TrailCard[]>([]);
+  const lastTrailPos = useRef<{ x: number; y: number } | null>(null);
+  const trailCounter = useRef(0);
+
   const [photos, setPhotos] = useState<GalleryPhoto[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -86,6 +101,22 @@ export function VisualsGallery() {
     setDragOverId(null);
   };
 
+  const spawnTrailCard = (clientX: number, clientY: number, rect: DOMRect) => {
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    if (lastTrailPos.current) {
+      const dist = Math.hypot(x - lastTrailPos.current.x, y - lastTrailPos.current.y);
+      if (dist < 62) return;
+    }
+    lastTrailPos.current = { x, y };
+    const idx = trailCounter.current;
+    trailCounter.current += 1;
+    const photo = photos[idx % photos.length];
+    const rot = ((idx % 5) - 2) * 5.5 + (Math.random() - 0.5) * 4;
+    const card: TrailCard = { uid: idx, src: photo.src, x, y, rot, z: idx + 1 };
+    setTrailCards((prev) => [...prev.slice(-11), card]);
+  };
+
   const resetOrder = () => {
     setPhotos(INITIAL_PHOTOS);
     try {
@@ -110,18 +141,48 @@ export function VisualsGallery() {
               </span>
             </div>
             <h2 className="font-display text-3xl font-medium tracking-[-0.03em] text-white sm:text-5xl">
-              Through My Lens
+              Through My <span className="font-editorial text-[1.18em]">Lens</span>
               <span style={{ color: 'var(--accent-hex, #455CE9)' }}>.</span>
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 font-mono text-[11px] text-white/65">
-              <GripVertical className="h-3.5 w-3.5 text-white/45" />
-              <span>Drag to rearrange · Tap to expand</span>
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Switch between Masonry Grid and Layer-on-Layer Motion Trail */}
+            <div className="liquid-glass inline-flex items-center gap-1 rounded-full p-1">
+              <button
+                type="button"
+                onClick={() => setGalleryMode('masonry')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                  galleryMode === 'masonry' ? 'bg-[#455CE9] text-white' : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span>Masonry</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGalleryMode('trail');
+                  setTrailCards([]);
+                  lastTrailPos.current = null;
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                  galleryMode === 'trail' ? 'bg-[#455CE9] text-white' : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Motion Trail</span>
+              </button>
+            </div>
 
-            {isCustomOrder && (
+            {galleryMode === 'masonry' && (
+              <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[10.5px] text-white/60 sm:inline-flex">
+                <GripVertical className="h-3.5 w-3.5 text-white/45" />
+                <span>Drag to rearrange · Tap to expand</span>
+              </span>
+            )}
+
+            {galleryMode === 'masonry' && isCustomOrder && (
               <button
                 type="button"
                 onClick={resetOrder}
@@ -134,7 +195,61 @@ export function VisualsGallery() {
           </div>
         </div>
 
-        {/* Full-bleed Responsive CSS Masonry (4 cols desktop, 2 cols phone) */}
+        {galleryMode === 'trail' ? (
+          /* ===== LAYER-UPON-LAYER IMAGE MOTION TRAIL STAGE ===== */
+          <div
+            onPointerMove={(e) => spawnTrailCard(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect())}
+            onTouchMove={(e) => {
+              if (e.touches.length > 0) {
+                spawnTrailCard(e.touches[0].clientX, e.touches[0].clientY, e.currentTarget.getBoundingClientRect());
+              }
+            }}
+            onMouseLeave={() => setTrailCards((prev) => prev.slice(-4))}
+            className="relative mx-auto flex h-[480px] max-w-6xl cursor-crosshair items-center justify-center overflow-hidden rounded-3xl border border-white/12 bg-[#0B0C11] select-none sm:h-[580px]"
+          >
+            <div className="pointer-events-none text-center">
+              <p className="font-mono text-xs tracking-[0.2em] text-white/40 uppercase">Interactive Image Trail</p>
+              <p className="mt-2 font-display text-2xl font-medium text-white/25 sm:text-4xl">
+                Move or drag cursor to layer photos
+              </p>
+            </div>
+
+            {trailCards.map((card, i) => {
+              const age = trailCards.length - 1 - i;
+              const opacity = Math.max(0.18, 1 - age * 0.08);
+              const scale = Math.max(0.82, 1 - age * 0.018);
+              return (
+                <img
+                  key={card.uid}
+                  src={card.src}
+                  alt="Motion trail frame"
+                  className="pointer-events-none absolute h-48 w-36 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/20 object-cover shadow-2xl transition-all duration-300 ease-out sm:h-64 sm:w-48"
+                  style={{
+                    left: `${card.x}px`,
+                    top: `${card.y}px`,
+                    zIndex: card.z,
+                    opacity,
+                    transform: `translate(-50%, -50%) rotate(${card.rot}deg) scale(${scale})`,
+                  }}
+                />
+              );
+            })}
+
+            {trailCards.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTrailCards([]);
+                  lastTrailPos.current = null;
+                }}
+                className="liquid-glass absolute right-4 bottom-4 z-50 rounded-full px-3.5 py-1.5 font-mono text-[10px] text-white/85 hover:bg-white/15"
+              >
+                Clear Trail
+              </button>
+            )}
+          </div>
+        ) : (
+        /* Full-bleed Responsive CSS Masonry (4 cols desktop, 2 cols phone) */
         <div className="columns-2 gap-3 sm:columns-3 md:gap-4 lg:columns-4">
           {photos.map((photo, idx) => {
             const isDragging = draggedId === photo.id;
@@ -192,6 +307,7 @@ export function VisualsGallery() {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Full-Screen Lightbox Modal */}
