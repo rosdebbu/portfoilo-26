@@ -26,7 +26,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
   const wipeRef = useRef<HTMLDivElement>(null);
   const scrollCurveRef = useRef<HTMLDivElement>(null);
 
-  // Curved Wipe transition when switching Hero shader modes
+  // Curved Wipe transition when switching Hero shader modes (safe against rapid taps & mobile WebViews)
   const handleModeChange = (nextMode: HeroSimMode) => {
     if (nextMode === simMode) return;
     const wipe = wipeRef.current;
@@ -36,27 +36,40 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
     }
     gsap.killTweensOf(wipe);
     gsap
-      .timeline()
-      .set(wipe, { yPercent: 105, borderTopLeftRadius: '50% 24%', borderTopRightRadius: '50% 24%', opacity: 1 })
+      .timeline({
+        onComplete: () => {
+          gsap.set(wipe, { display: 'none', opacity: 0, yPercent: 105, borderRadius: '0px' });
+        },
+      })
+      .set(wipe, {
+        display: 'block',
+        yPercent: 105,
+        borderTopLeftRadius: '50% 20%',
+        borderTopRightRadius: '50% 20%',
+        borderBottomLeftRadius: '0px',
+        borderBottomRightRadius: '0px',
+        opacity: 1,
+      })
       .to(wipe, {
         yPercent: 0,
-        borderTopLeftRadius: '0% 0%',
-        borderTopRightRadius: '0% 0%',
-        duration: 0.34,
+        borderTopLeftRadius: '0px',
+        borderTopRightRadius: '0px',
+        duration: 0.28,
         ease: 'power3.inOut',
         onComplete: () => setSimMode(nextMode),
       })
       .to(wipe, {
         yPercent: -108,
-        borderBottomLeftRadius: '50% 24%',
-        borderBottomRightRadius: '50% 24%',
-        duration: 0.44,
+        borderBottomLeftRadius: '50% 20%',
+        borderBottomRightRadius: '50% 20%',
+        duration: 0.36,
         ease: 'power3.inOut',
       });
   };
 
-  // Scroll-scrubbed Curved Wipe at the bottom of the Hero
+  // Scroll-scrubbed Curved Wipe at the bottom of the Hero (desktop-only so mobile in-app WebViews never glitch)
   useEffect(() => {
+    if (window.innerWidth < 768) return;
     const hero = heroRef.current;
     const curve = scrollCurveRef.current;
     if (!hero || !curve) return;
@@ -65,7 +78,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
         curve,
         { height: 0 },
         {
-          height: window.innerWidth < 768 ? 56 : 110,
+          height: 96,
           ease: 'none',
           scrollTrigger: {
             trigger: hero,
@@ -97,11 +110,11 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
       {/* Live WebGL Image Simulation Backdrop */}
       <HeroSimCanvas mode={simMode} imageSrc={PROFILE.photo} revealImageSrc="/photo-night.jpg" />
 
-      {/* Curved Wipe Curtain on Shader Switch */}
+      {/* Curved Wipe Curtain on Shader Switch (hidden when idle, scoped inside hero) */}
       <div
         ref={wipeRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[25] bg-[#0B0D14] opacity-0"
+        className="pointer-events-none absolute inset-0 z-[25] hidden bg-[#0B0D14] opacity-0"
         style={{ transform: 'translateY(105%)' }}
       />
 
@@ -300,11 +313,11 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
         </div>
       </div>
 
-      {/* Scroll-Driven Curved Wipe Arc Rising Into 01 / Introduction */}
+      {/* Scroll-Driven Curved Wipe Arc Rising Into 01 / Introduction (Desktop only) */}
       <div
         ref={scrollCurveRef}
         aria-hidden="true"
-        className="pointer-events-none absolute right-0 bottom-0 left-0 z-30 h-0 w-full overflow-hidden"
+        className="pointer-events-none absolute right-0 bottom-0 left-0 z-30 hidden h-0 w-full overflow-hidden md:block"
       >
         <div className="absolute top-0 left-1/2 h-[700%] w-[150%] -translate-x-1/2 rounded-[50%] bg-[#111218] shadow-[0_-12px_40px_rgba(0,0,0,0.45)]" />
       </div>

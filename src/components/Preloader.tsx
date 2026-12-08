@@ -12,6 +12,15 @@ export function Preloader({ onComplete }: PreloaderProps) {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
+    // Hard failsafe so mobile in-app browsers (e.g. Instagram WebView) can never get stuck on preloader
+    const failsafe = setTimeout(() => {
+      setDone(true);
+      onComplete();
+    }, 2600);
+    return () => clearTimeout(failsafe);
+  }, [onComplete]);
+
+  useEffect(() => {
     if (index < GREETINGS.length - 1) {
       const delay = index === 0 ? 420 : 145;
       const timer = setTimeout(() => setIndex((i) => i + 1), delay);
