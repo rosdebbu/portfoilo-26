@@ -5,6 +5,8 @@ import { ArrowUpRight, Layers } from 'lucide-react';
 import { PROJECTS, type ProjectItem } from '../data/portfolioData';
 import { ProjectSimCanvas } from './ProjectSimCanvas';
 import { MagneticButton } from './MagneticButton';
+import { CountUpNumber } from './CountUpNumber';
+import { ScrambleText } from './ScrambleText';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,8 +22,26 @@ export function SpotlightChapters({ onSelectProject }: SpotlightChaptersProps) {
     const ctx = gsap.context(() => {
       const chapters = gsap.utils.toArray<HTMLElement>('.spotlight-chapter');
       chapters.forEach((chapter) => {
+        const frame = chapter.querySelector('.spotlight-frame');
         const stage = chapter.querySelector('.spotlight-stage');
         const floatCard = chapter.querySelector('.spotlight-float');
+
+        if (frame) {
+          gsap.fromTo(
+            frame,
+            { clipPath: 'inset(14% 0% 14% 0% round 24px)' },
+            {
+              clipPath: 'inset(0% 0% 0% 0% round 24px)',
+              duration: 0.95,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: chapter,
+                start: 'top 80%',
+                once: true,
+              },
+            }
+          );
+        }
 
         if (stage) {
           gsap.fromTo(
@@ -79,7 +99,7 @@ export function SpotlightChapters({ onSelectProject }: SpotlightChaptersProps) {
             <h2 className="font-display text-3xl font-medium tracking-[-0.03em] text-white sm:text-5xl md:text-6xl">
               Scroll-Choreographed
               <br />
-              <span className="text-white/55">Engineering Highlights.</span>
+              <span className="font-editorial text-[1.15em] text-white/80">Engineering Highlights.</span>
             </h2>
           </div>
           <p className="max-w-sm text-sm leading-relaxed text-white/60">
@@ -97,7 +117,7 @@ export function SpotlightChapters({ onSelectProject }: SpotlightChaptersProps) {
             >
               {/* Visual Simulation Stage */}
               <div
-                className={`relative overflow-hidden rounded-2xl border border-white/12 bg-black md:rounded-3xl lg:col-span-7 ${
+                className={`spotlight-frame relative overflow-hidden rounded-2xl border border-white/12 bg-black md:rounded-3xl lg:col-span-7 ${
                   idx % 2 === 1 ? 'lg:order-2' : ''
                 }`}
               >
@@ -121,12 +141,14 @@ export function SpotlightChapters({ onSelectProject }: SpotlightChaptersProps) {
                 </div>
 
                 {/* Desktop Floating Parallax Telemetry Card */}
-                <div className="spotlight-float absolute right-4 bottom-4 hidden rounded-2xl border border-white/15 bg-[#16181D]/90 p-4 shadow-2xl backdrop-blur-xl sm:block">
+                <div className="spotlight-float liquid-glass absolute right-4 bottom-4 hidden rounded-2xl p-4 sm:block">
                   <div className="flex items-center gap-5">
                     {project.metrics.map((m) => (
                       <div key={m.label}>
-                        <div className="font-mono text-[10px] tracking-wider text-white/50 uppercase">{m.label}</div>
-                        <div className="font-display text-lg font-semibold text-white">{m.value}</div>
+                        <div className="font-mono text-[10px] tracking-wider text-white/55 uppercase">{m.label}</div>
+                        <div className="font-display text-lg font-semibold text-white">
+                          <CountUpNumber value={m.value} />
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -137,7 +159,9 @@ export function SpotlightChapters({ onSelectProject }: SpotlightChaptersProps) {
                   {project.metrics.map((m) => (
                     <div key={m.label}>
                       <div className="font-mono text-[9.5px] tracking-wider text-white/50 uppercase">{m.label}</div>
-                      <div className="font-display text-sm font-semibold text-white">{m.value}</div>
+                      <div className="font-display text-sm font-semibold text-white">
+                        <CountUpNumber value={m.value} />
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -151,7 +175,7 @@ export function SpotlightChapters({ onSelectProject }: SpotlightChaptersProps) {
                   <span>{project.period}</span>
                 </div>
                 <h3 className="font-display text-2xl font-medium tracking-tight text-white sm:text-4xl">
-                  {project.title}
+                  <ScrambleText text={project.title} />
                 </h3>
                 <p className="mt-1.5 text-sm font-medium text-white/80 sm:text-base">{project.tagline}</p>
                 <p className="mt-3 text-sm leading-relaxed text-white/60 md:mt-4">{project.summary}</p>
@@ -170,7 +194,7 @@ export function SpotlightChapters({ onSelectProject }: SpotlightChaptersProps) {
                 <div className="mt-6 flex flex-wrap items-center gap-3 md:mt-8">
                   <MagneticButton
                     onClick={() => onSelectProject(project)}
-                    className="rounded-full bg-white px-5 py-2.5 text-xs font-medium text-[#111111] md:px-6 md:py-3 md:text-sm"
+                    className="light-sweep rounded-full bg-white px-5 py-2.5 text-xs font-medium text-[#111111] md:px-6 md:py-3 md:text-sm"
                     fillClassName="bg-[#455CE9]"
                     strength={0.25}
                     textStrength={0.12}

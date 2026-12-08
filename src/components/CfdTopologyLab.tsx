@@ -460,7 +460,7 @@ export function CfdTopologyLab() {
             <h2 className="font-display text-3xl font-medium tracking-[-0.03em] text-white sm:text-5xl">
               Computational Fluid Dynamics,
               <br />
-              <span className="text-white/55">Live in the Browser.</span>
+              <span className="font-editorial text-[1.18em] text-white/80">live in the browser.</span>
             </h2>
           </div>
 
@@ -479,7 +479,7 @@ export function CfdTopologyLab() {
 
             {/* Top HUD Bar: Live CFD Telemetry + Cinema Actions */}
             <div className="absolute top-3 right-3 left-3 flex flex-wrap items-center justify-between gap-2 md:top-5 md:right-5 md:left-5">
-              <div className="pointer-events-none flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-[10px] text-white/90 backdrop-blur-md md:text-[11px]">
+              <div className="liquid-glass pointer-events-none flex flex-wrap items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[10px] text-white/95 md:text-[11px]">
                 <Activity className="h-3.5 w-3.5 text-[#00F0FF]" />
                 <span>Re = {reynolds}</span>
                 <span className="text-white/35">|</span>
@@ -501,7 +501,7 @@ export function CfdTopologyLab() {
                   type="button"
                   onClick={() => setPaused((p) => !p)}
                   title={paused ? 'Resume solver' : 'Freeze flow field'}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-[10px] text-white/90 backdrop-blur-md transition-colors hover:bg-[#455CE9]"
+                  className="liquid-glass light-sweep inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[10px] text-white/95 transition-colors hover:bg-[#455CE9]"
                 >
                   {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
                   <span className="hidden sm:inline">{paused ? 'Resume' : 'Freeze'}</span>
@@ -510,7 +510,7 @@ export function CfdTopologyLab() {
                   type="button"
                   onClick={handleExportPng}
                   title="Export CFD contour plot as PNG"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-[10px] text-white/90 backdrop-blur-md transition-colors hover:bg-[#455CE9]"
+                  className="liquid-glass light-sweep inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[10px] text-white/95 transition-colors hover:bg-[#455CE9]"
                 >
                   <Camera className="h-3 w-3" />
                   <span className="hidden sm:inline">Export PNG</span>
@@ -519,7 +519,7 @@ export function CfdTopologyLab() {
                   type="button"
                   onClick={handleFullscreen}
                   title="Toggle Fullscreen Wind Tunnel"
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-black/60 text-white/90 backdrop-blur-md transition-colors hover:bg-[#455CE9]"
+                  className="liquid-glass flex h-7 w-7 items-center justify-center rounded-full text-white/95 transition-colors hover:bg-[#455CE9]"
                 >
                   <Maximize2 className="h-3 w-3" />
                 </button>
