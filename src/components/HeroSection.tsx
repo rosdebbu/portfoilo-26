@@ -3,6 +3,7 @@ import { ArrowDownRight, Sparkles } from 'lucide-react';
 import { PROFILE } from '../data/portfolioData';
 import { HeroSimCanvas, type HeroSimMode } from './HeroSimCanvas';
 import { MagneticButton } from './MagneticButton';
+import { ScrambleText } from './ScrambleText';
 
 interface HeroSectionProps {
   onNavigate: (sectionId: string) => void;
@@ -10,14 +11,13 @@ interface HeroSectionProps {
 }
 
 const SIM_MODES: { id: HeroSimMode; label: string; shortLabel: string }[] = [
+  { id: 'liquid', label: 'Liquid Reveal', shortLabel: 'Liquid' },
   { id: 'dither', label: 'Bayer Dither', shortLabel: 'Dither' },
   { id: 'fluid', label: 'Fluid CFD', shortLabel: 'Fluid' },
-  { id: 'halftone', label: 'Halftone', shortLabel: 'Halftone' },
-  { id: 'editorial', label: 'Studio Clean', shortLabel: 'Clean' },
 ];
 
 export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
-  const [simMode, setSimMode] = useState<HeroSimMode>('dither');
+  const [simMode, setSimMode] = useState<HeroSimMode>('liquid');
 
   return (
     <section
@@ -25,7 +25,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
       className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#1C1D20] text-white"
     >
       {/* Live WebGL Image Simulation Backdrop */}
-      <HeroSimCanvas mode={simMode} imageSrc={PROFILE.photo} />
+      <HeroSimCanvas mode={simMode} imageSrc={PROFILE.photo} revealImageSrc="/photo-night.jpg" />
 
       {/* Top Block (Header + Mobile Compact Top Info so portrait center stays completely open) */}
       <div className="relative z-20 flex flex-col">
@@ -70,7 +70,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
                 strength={0.28}
                 textStrength={0.14}
               >
-                {link.label}
+                <ScrambleText text={link.label} />
               </MagneticButton>
             ))}
           </nav>
@@ -102,7 +102,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
             </div>
 
             <span className="rounded-full bg-black/45 px-2.5 py-1 font-mono text-[9px] tracking-wider text-white/80 uppercase ring-1 ring-white/10 backdrop-blur-md">
-              NASA 3rd · CFD · AI
+              NASA Global Nominee · CFD · AI
             </span>
           </div>
 
@@ -137,19 +137,19 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
 
         {/* Right Side: Role + Desktop WebGL Simulation Switcher */}
         <div className="flex flex-col items-end gap-5 pr-12">
-          <div className="max-w-xs rounded-2xl bg-black/38 p-4 text-right backdrop-blur-md">
+          <div className="liquid-glass max-w-xs rounded-2xl p-4 text-right">
             <ArrowDownRight className="mb-3 ml-auto h-7 w-7 text-white/90" strokeWidth={1.6} />
             <p className="font-display text-3xl leading-tight font-medium tracking-tight text-white">
               Full-Stack, AI
               <br />
-              <span className="text-white/85">&amp; CFD Engineer</span>
+              <span className="font-editorial text-[2.35rem] leading-none text-white/95">&amp; CFD Engineer</span>
             </p>
             <p className="mt-2 font-mono text-[11px] tracking-wider text-white/80 uppercase">
-              NASA Space Apps 3rd Place · OpenFOAM · WebGL
+              NASA Space Apps 2026 Global Nominee · OpenFOAM · WebGL
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/15 bg-black/48 p-2 backdrop-blur-xl">
+          <div className="liquid-glass rounded-2xl p-2">
             <div className="mb-1.5 flex items-center gap-1.5 px-1.5 font-mono text-[10px] tracking-widest text-white/65 uppercase">
               <Sparkles className="h-3 w-3 text-[#455CE9]" />
               <span>Live WebGL Shader · Move Cursor</span>
@@ -162,7 +162,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
                     key={m.id}
                     type="button"
                     onClick={() => setSimMode(m.id)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
+                    className={`light-sweep rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
                       active
                         ? 'bg-[#455CE9] text-white shadow-lg shadow-[#455CE9]/35'
                         : 'bg-white/10 text-white/80 hover:bg-white/18 hover:text-white'

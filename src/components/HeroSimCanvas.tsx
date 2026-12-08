@@ -1,19 +1,21 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
-export type HeroSimMode = 'dither' | 'fluid' | 'halftone' | 'editorial';
+export type HeroSimMode = 'liquid' | 'dither' | 'fluid';
 
 interface HeroSimCanvasProps {
   mode: HeroSimMode;
   imageSrc: string;
+  revealImageSrc: string;
 }
 
 const MODE_INDEX: Record<HeroSimMode, number> = {
+  liquid: 4,
   dither: 0,
   fluid: 1,
-  halftone: 2,
-  editorial: 3,
 };
+
+const TRAIL_COUNT = 12;
 
 const VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
@@ -27,24 +29,27 @@ const FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
   uniform sampler2D uTexture;
+  uniform sampler2D uRevealTexture;
   uniform vec2 uResolution;
   uniform vec2 uImageRes;
+  uniform vec2 uRevealRes;
   uniform vec2 uMouse;
+  uniform vec3 uTrail[12];
   uniform float uVelocity;
   uniform float uTime;
   uniform float uMode;
   uniform float uHasTexture;
+  uniform float uHasReveal;
 
   varying vec2 vUv;
 
-  // Cover-fit UVs with subtle portrait framing bias upward
-  vec2 getCoverUv(vec2 uv, vec2 res, vec2 imgRes) {
+  vec2 getCoverUv(vec2 uv, vec2 res, vec2 imgRes, float yBias) {
     float screenAspect = res.x / max(res.y, 1.0);
     float imgAspect = imgRes.x / max(imgRes.y, 1.0);
     vec2 scaled = uv;
     if (screenAspect > imgAspect) {
       float scale = imgAspect / screenAspect;
-      scaled.y = (uv.y - 0.5) * scale + 0.56;
+      scaled.y = (uv.y - 0.5) * scale + yBias;
     } else {
       float scale = screenAspect / imgAspect;
       scaled.x = (uv.x - 0.5) * scale + 0.5;
@@ -52,7 +57,6 @@ const FRAGMENT_SHADER = /* glsl */ `
     return clamp(scaled, 0.001, 0.999);
   }
 
-  // Simplex-like smooth hash noise for fluid simulation
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
   }
@@ -68,7 +72,17 @@ const FRAGMENT_SHADER = /* glsl */ `
     );
   }
 
-  // 4x4 Bayer ordered dithering matrix (Astro Dither)
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p = p * 2.05 + vec2(13.7, 29.3);
+      a *= 0.5;
+    }
+    return v;
+  }
+
   float bayer4(vec2 pos) {
     int x = int(mod(pos.x, 4.0));
     int y = int(mod(pos.y, 4.0));
@@ -93,24 +107,65 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 aspect = vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
-    vec2 uv = getCoverUv(vUv, uResolution, uImageRes);
+    vec2 uv = getCoverUv(vUv, uResolution, uImageRes, 0.56);
+    vec2 revUv = getCoverUv(vUv, uResolution, uRevealRes, 0.50);
 
-    // Mouse parallax
-    vec2 mouseOffset = (uMouse - 0.5) * 0.024;
+    vec2 mouseOffset = (uMouse - 0.5) * 0.022;
     vec2 pUv = clamp(uv - mouseOffset, 0.002, 0.998);
+    vec2 pRevUv = clamp(revUv - mouseOffset * 1.15, 0.002, 0.998);
 
     float dist = length((vUv - uMouse) * aspect);
     float cursorField = smoothstep(0.42, 0.0, dist);
 
-    vec3 baseColor = vec3(0.18, 0.19, 0.22);
+    vec3 baseColor = vec3(0.14, 0.15, 0.19);
     if (uHasTexture > 0.5) {
       baseColor = texture2D(uTexture, pUv).rgb;
     }
 
     vec3 finalColor = baseColor;
 
-    // MODE 0: ASTRO DITHER (Ordered Bayer + Neon + Glitch)
-    if (uMode < 0.5) {
+    // MODE 4: LANDO NORRIS–STYLE ORGANIC LIQUID METABALL CURSOR REVEAL
+    if (uMode > 3.5) {
+      // Base portrait styled with crisp moody editorial contrast
+      float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+      vec3 topLayer = mix(vec3(luma), baseColor, 0.48) * 0.86;
+
+      // Compute organic multi-point liquid metaball trail (NOT a plain circle!)
+      float warpX = fbm(vUv * 5.2 + vec2(uTime * 0.35, -uTime * 0.25)) - 0.5;
+      float warpY = fbm(vUv * 5.2 + vec2(-uTime * 0.28, uTime * 0.38) + 7.1) - 0.5;
+      vec2 warpedPos = vUv + vec2(warpX, warpY) * 0.11;
+
+      float metaball = 0.0;
+      for (int i = 0; i < 12; i++) {
+        vec3 pt = uTrail[i];
+        if (pt.z > 0.01) {
+          vec2 delta = (warpedPos - pt.xy) * aspect;
+          float d = length(delta);
+          // Organic stretched liquid blob contribution
+          metaball += (pt.z * 0.0145) / (d * d + 0.0075);
+        }
+      }
+
+      // Add high-frequency fluid edge ripples for authentic liquid-ink boundary
+      float edgeNoise = (fbm(vUv * 12.0 - vec2(uTime * 0.5, uTime * 0.35)) - 0.5) * 0.35;
+      float liquidField = metaball + edgeNoise;
+
+      // Crisp yet fluid reveal mask
+      float mask = smoothstep(0.88, 1.12, liquidField);
+      // Subtle refractive liquid meniscus rim right on the melting edge
+      float rim = smoothstep(0.76, 0.96, liquidField) * (1.0 - smoothstep(0.98, 1.22, liquidField));
+
+      vec2 refractedRevUv = clamp(pRevUv + vec2(warpX, warpY) * rim * 0.045, 0.002, 0.998);
+      vec3 underLayer = uHasReveal > 0.5
+        ? texture2D(uRevealTexture, refractedRevUv).rgb * 1.08
+        : baseColor * 1.15;
+
+      finalColor = mix(topLayer, underLayer, mask);
+      // Subtle electric-cyan/blue liquid refraction highlight along the edge
+      finalColor += vec3(0.32, 0.58, 1.0) * rim * 0.32;
+    }
+    // MODE 0: ASTRO DITHER
+    else if (uMode < 0.5) {
       float glitchShift = (cursorField * 0.016 + uVelocity * 0.012);
       float scanGlitch = step(0.985, sin(vUv.y * 80.0 + uTime * 3.5)) * 0.008;
 
@@ -119,7 +174,6 @@ const FRAGMENT_SHADER = /* glsl */ `
       float b = texture2D(uTexture, clamp(pUv - vec2(glitchShift, 0.0), 0.002, 0.998)).b;
 
       float luma = dot(vec3(r, g, b), vec3(0.299, 0.587, 0.114));
-      // Boost contrast for dramatic dither silhouette
       luma = smoothstep(0.08, 0.88, luma);
 
       float pixelScale = mix(3.2, 2.0, cursorField);
@@ -127,18 +181,17 @@ const FRAGMENT_SHADER = /* glsl */ `
       float bit = step(threshold, luma + cursorField * 0.14);
 
       vec3 bgDark = vec3(0.04, 0.045, 0.075);
-      vec3 neonA = vec3(0.27, 0.36, 0.91);  // Electric blue (#455CE9)
-      vec3 neonB = vec3(0.95, 0.18, 0.62);  // Astro magenta
-      vec3 neonC = vec3(0.08, 0.92, 0.96);  // Cyber cyan
+      vec3 neonA = vec3(0.27, 0.36, 0.91);
+      vec3 neonB = vec3(0.95, 0.18, 0.62);
+      vec3 neonC = vec3(0.08, 0.92, 0.96);
 
       float grad = clamp(vUv.x * 0.65 + sin(uTime * 0.45 + vUv.y * 2.5) * 0.25 + cursorField * 0.45, 0.0, 1.0);
       vec3 ink = mix(mix(neonA, neonB, grad), neonC, cursorField * 0.75);
 
-      // Subtle starfield speckles in dark areas
       float star = step(0.9975, hash(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 0.8)));
       finalColor = mix(bgDark + star * 0.35, ink, bit);
     }
-    // MODE 1: FLUID SIMULATION (FoamTwin CFD Curl-Noise Ripple)
+    // MODE 1: FLUID SIMULATION
     else if (uMode < 1.5) {
       float n1 = noise(vUv * 6.0 + vec2(uTime * 0.35, -uTime * 0.2));
       float n2 = noise(vUv * 12.0 - vec2(uTime * 0.25, uTime * 0.4));
@@ -152,11 +205,10 @@ const FRAGMENT_SHADER = /* glsl */ `
       float b = texture2D(uTexture, clamp(fUv - vec2(0.004 * cursorField, 0.0), 0.002, 0.998)).b;
       vec3 sampled = vec3(r, g, b);
 
-      // Iridescent CFD velocity-field highlight near cursor
       vec3 cfdColor = mix(vec3(0.08, 0.35, 0.95), vec3(0.0, 0.95, 0.85), n1);
       finalColor = mix(sampled * 0.82, cfdColor, cursorField * 0.34 + abs(ripple) * 8.0);
     }
-    // MODE 2: EDITORIAL HALFTONE (Dynamic Dot Screen)
+    // MODE 2: EDITORIAL HALFTONE
     else if (uMode < 2.5) {
       float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
       float angle = 0.55;
@@ -170,19 +222,16 @@ const FRAGMENT_SHADER = /* glsl */ `
       vec3 ink = mix(vec3(0.92, 0.93, 0.95), vec3(0.27, 0.36, 0.91), cursorField * 0.85);
       finalColor = mix(paper, ink, dotMask);
     }
-    // MODE 3: EDITORIAL CLEAN (Dennis Snellenberg / Resident Neutral)
+    // MODE 3: EDITORIAL CLEAN
     else {
       float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
       vec3 desaturated = mix(vec3(luma), baseColor, 0.42);
-      // Soft studio neutral lift
       finalColor = mix(vec3(0.56, 0.58, 0.59), desaturated, 0.78);
     }
 
-    // Subtle edge vignette for typography legibility
     float vig = smoothstep(1.25, 0.32, length(vUv - 0.5));
     finalColor *= mix(0.68, 1.0, vig);
 
-    // Bottom gradient scrim for hero marquee readability
     float bottomScrim = smoothstep(0.0, 0.36, vUv.y);
     finalColor *= mix(0.55, 1.0, bottomScrim);
 
@@ -190,7 +239,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-export function HeroSimCanvas({ mode, imageSrc }: HeroSimCanvasProps) {
+export function HeroSimCanvas({ mode, imageSrc, revealImageSrc }: HeroSimCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const modeRef = useRef<number>(MODE_INDEX[mode]);
 
@@ -217,15 +266,21 @@ export function HeroSimCanvas({ mode, imageSrc }: HeroSimCanvasProps) {
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+    const trailVecs = Array.from({ length: TRAIL_COUNT }, () => new THREE.Vector3(0.5, 0.5, 0));
+
     const uniforms = {
       uTexture: { value: null as THREE.Texture | null },
+      uRevealTexture: { value: null as THREE.Texture | null },
       uResolution: { value: new THREE.Vector2(container.clientWidth, container.clientHeight) },
       uImageRes: { value: new THREE.Vector2(1000, 1200) },
+      uRevealRes: { value: new THREE.Vector2(576, 1024) },
       uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+      uTrail: { value: trailVecs },
       uVelocity: { value: 0 },
       uTime: { value: 0 },
       uMode: { value: modeRef.current },
       uHasTexture: { value: 0 },
+      uHasReveal: { value: 0 },
     };
 
     const loader = new THREE.TextureLoader();
@@ -239,22 +294,45 @@ export function HeroSimCanvas({ mode, imageSrc }: HeroSimCanvasProps) {
       }
     });
 
+    loader.load(revealImageSrc, (tex) => {
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      uniforms.uRevealTexture.value = tex;
+      uniforms.uHasReveal.value = 1;
+      if (tex.image) {
+        uniforms.uRevealRes.value.set(tex.image.width || 576, tex.image.height || 1024);
+      }
+    });
+
     const geometry = new THREE.PlaneGeometry(2, 2);
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX_SHADER,
       fragmentShader: FRAGMENT_SHADER,
       uniforms,
     });
-    const mesh = new THREE.Mesh(geometry, material);
-    scene.add(mesh);
+    scene.add(new THREE.Mesh(geometry, material));
 
     const targetMouse = { x: 0.5, y: 0.5 };
     const currentMouse = { x: 0.5, y: 0.5 };
     let velocity = 0;
     let lastInteractionAt = 0;
+    let trailHead = 0;
+    let lastSpawnPos = { x: 0.5, y: 0.5 };
+
+    const pushTrailPoint = (nx: number, ny: number, strength = 1.0) => {
+      const dist = Math.hypot(nx - lastSpawnPos.x, ny - lastSpawnPos.y);
+      if (dist < 0.018 && trailVecs[trailHead].z > 0.75) {
+        trailVecs[trailHead].z = Math.min(1.2, trailVecs[trailHead].z + 0.08);
+        return;
+      }
+      trailHead = (trailHead + 1) % TRAIL_COUNT;
+      trailVecs[trailHead].set(nx, ny, strength);
+      lastSpawnPos = { x: nx, y: ny };
+    };
 
     const updateFromCoords = (clientX: number, clientY: number) => {
       const rect = container.getBoundingClientRect();
+      if (clientY < rect.top || clientY > rect.bottom) return;
       const nx = (clientX - rect.left) / Math.max(rect.width, 1);
       const ny = 1.0 - (clientY - rect.top) / Math.max(rect.height, 1);
       const dx = nx - targetMouse.x;
@@ -263,16 +341,12 @@ export function HeroSimCanvas({ mode, imageSrc }: HeroSimCanvasProps) {
       targetMouse.x = Math.max(0, Math.min(1, nx));
       targetMouse.y = Math.max(0, Math.min(1, ny));
       lastInteractionAt = performance.now();
+      pushTrailPoint(targetMouse.x, targetMouse.y, 1.15);
     };
 
-    const handlePointerMove = (e: PointerEvent) => {
-      updateFromCoords(e.clientX, e.clientY);
-    };
-
+    const handlePointerMove = (e: PointerEvent) => updateFromCoords(e.clientX, e.clientY);
     const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches.length > 0) {
-        updateFromCoords(e.touches[0].clientX, e.touches[0].clientY);
-      }
+      if (e.touches.length > 0) updateFromCoords(e.touches[0].clientX, e.touches[0].clientY);
     };
 
     const handleResize = () => {
@@ -294,15 +368,24 @@ export function HeroSimCanvas({ mode, imageSrc }: HeroSimCanvasProps) {
       rafId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
 
-      // Gentle autonomous shader drift on touch/idle screens so mobile stays alive
-      if (performance.now() - lastInteractionAt > 2500) {
-        targetMouse.x = 0.5 + Math.sin(elapsed * 0.55) * 0.22;
-        targetMouse.y = 0.55 + Math.cos(elapsed * 0.42) * 0.16;
+      // Gentle autonomous organic drift when idle so mobile & first-load look alive
+      if (performance.now() - lastInteractionAt > 2600) {
+        targetMouse.x = 0.5 + Math.sin(elapsed * 0.55) * 0.18;
+        targetMouse.y = 0.54 + Math.cos(elapsed * 0.42) * 0.14;
+        if (Math.sin(elapsed * 2.4) > 0.65) {
+          pushTrailPoint(targetMouse.x, targetMouse.y, 0.85);
+        }
       }
 
-      currentMouse.x += (targetMouse.x - currentMouse.x) * 0.08;
-      currentMouse.y += (targetMouse.y - currentMouse.y) * 0.08;
+      currentMouse.x += (targetMouse.x - currentMouse.x) * 0.1;
+      currentMouse.y += (targetMouse.y - currentMouse.y) * 0.1;
       velocity *= 0.92;
+
+      // Smoothly melt/decay liquid trail points back into the base image
+      for (let i = 0; i < TRAIL_COUNT; i++) {
+        trailVecs[i].z *= 0.968;
+        if (trailVecs[i].z < 0.005) trailVecs[i].z = 0;
+      }
 
       uniforms.uTime.value = elapsed;
       uniforms.uMouse.value.set(currentMouse.x, currentMouse.y);
@@ -321,12 +404,13 @@ export function HeroSimCanvas({ mode, imageSrc }: HeroSimCanvasProps) {
       geometry.dispose();
       material.dispose();
       if (uniforms.uTexture.value) uniforms.uTexture.value.dispose();
+      if (uniforms.uRevealTexture.value) uniforms.uRevealTexture.value.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [imageSrc]);
+  }, [imageSrc, revealImageSrc]);
 
   return (
     <div
