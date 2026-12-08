@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, GripVertical, LayoutGrid, Maximize2, RotateCcw, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Cylinder, GripVertical, LayoutGrid, Maximize2, RotateCcw, Sparkles, X } from 'lucide-react';
 
 interface GalleryPhoto {
   id: string;
@@ -40,7 +40,9 @@ interface TrailCard {
 const STORAGE_KEY = 'debjit_gallery_order_v2';
 
 export function VisualsGallery() {
-  const [galleryMode, setGalleryMode] = useState<'masonry' | 'trail'>('masonry');
+  const [galleryMode, setGalleryMode] = useState<'masonry' | 'trail' | 'cylinder'>('masonry');
+  const [cylinderAngle, setCylinderAngle] = useState<number>(0);
+  const cylinderDragRef = useRef<{ startX: number; startAngle: number } | null>(null);
   const [trailCards, setTrailCards] = useState<TrailCard[]>([]);
   const lastTrailPos = useRef<{ x: number; y: number } | null>(null);
   const trailCounter = useRef(0);
@@ -147,12 +149,12 @@ export function VisualsGallery() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Switch between Masonry Grid and Layer-on-Layer Motion Trail */}
-            <div className="liquid-glass inline-flex items-center gap-1 rounded-full p-1">
+            {/* Switch between Masonry Grid, Motion Trail, and 3D Cylinder Carousel */}
+            <div className="liquid-glass inline-flex flex-wrap items-center gap-1 rounded-full p-1">
               <button
                 type="button"
                 onClick={() => setGalleryMode('masonry')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
                   galleryMode === 'masonry' ? 'bg-[#455CE9] text-white' : 'text-white/70 hover:text-white'
                 }`}
               >
@@ -166,12 +168,22 @@ export function VisualsGallery() {
                   setTrailCards([]);
                   lastTrailPos.current = null;
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
                   galleryMode === 'trail' ? 'bg-[#455CE9] text-white' : 'text-white/70 hover:text-white'
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Motion Trail</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setGalleryMode('cylinder')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
+                  galleryMode === 'cylinder' ? 'bg-[#455CE9] text-white' : 'text-white/70 hover:text-white'
+                }`}
+              >
+                <Cylinder className="h-3.5 w-3.5" />
+                <span>3D Cylinder</span>
               </button>
             </div>
 
@@ -195,7 +207,79 @@ export function VisualsGallery() {
           </div>
         </div>
 
-        {galleryMode === 'trail' ? (
+        {galleryMode === 'cylinder' ? (
+          /* ===== 3D CYLINDER CAROUSEL (Interactive Drag-to-Spin) ===== */
+          <div
+            onPointerDown={(e) => {
+              cylinderDragRef.current = { startX: e.clientX, startAngle: cylinderAngle };
+            }}
+            onPointerMove={(e) => {
+              if (!cylinderDragRef.current) return;
+              const dx = e.clientX - cylinderDragRef.current.startX;
+              setCylinderAngle(cylinderDragRef.current.startAngle + dx * 0.35);
+            }}
+            onPointerUp={() => {
+              cylinderDragRef.current = null;
+            }}
+            onPointerLeave={() => {
+              cylinderDragRef.current = null;
+            }}
+            className="relative mx-auto flex h-[440px] max-w-6xl cursor-grab items-center justify-center overflow-hidden rounded-3xl border border-white/12 bg-[#0B0C11] select-none active:cursor-grabbing sm:h-[540px]"
+            style={{ perspective: '1300px' }}
+          >
+            <div
+              className="relative h-64 w-48 transition-transform duration-300 ease-out sm:h-72 sm:w-52"
+              style={{
+                transformStyle: 'preserve-3d',
+                transform: `translateZ(-360px) rotateY(${cylinderAngle}deg)`,
+              }}
+            >
+              {photos.slice(0, 12).map((photo, idx) => {
+                const theta = (idx / 12) * 360;
+                return (
+                  <div
+                    key={photo.id}
+                    onClick={() => setLightboxIdx(idx)}
+                    className="absolute inset-0 cursor-pointer overflow-hidden rounded-2xl border border-white/20 bg-[#161822] shadow-2xl"
+                    style={{
+                      transform: `rotateY(${theta}deg) translateZ(380px)`,
+                      backfaceVisibility: 'hidden',
+                    }}
+                  >
+                    <img src={photo.src} alt={photo.label} className="h-full w-full object-cover" />
+                    <div className="pointer-events-none absolute right-2 bottom-2 left-2 flex items-center justify-between rounded-lg bg-black/60 px-2.5 py-1 font-mono text-[10px] text-white/90 backdrop-blur-md">
+                      <span>{photo.date}</span>
+                      <span>Tap ↗</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pointer-events-none absolute top-4 left-4 rounded-full border border-white/12 bg-black/55 px-3 py-1 font-mono text-[10px] text-white/75 backdrop-blur-md">
+              Drag horizontally to spin 3D cylinder · Tap any frame
+            </div>
+
+            <div className="absolute right-4 bottom-4 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCylinderAngle((a) => a + 30)}
+                aria-label="Spin left"
+                className="liquid-glass flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-[#455CE9]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCylinderAngle((a) => a - 30)}
+                aria-label="Spin right"
+                className="liquid-glass flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-[#455CE9]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ) : galleryMode === 'trail' ? (
           /* ===== LAYER-UPON-LAYER IMAGE MOTION TRAIL STAGE ===== */
           <div
             onPointerMove={(e) => spawnTrailCard(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect())}
@@ -321,7 +405,7 @@ export function VisualsGallery() {
             aria-modal="true"
             aria-label={photos[lightboxIdx].label}
             onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[90vh] max-w-5xl flex-col items-center"
+            className="animate-genie relative flex max-h-[90vh] max-w-5xl flex-col items-center"
           >
             <button
               type="button"
