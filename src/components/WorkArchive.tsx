@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowUpRight, Bookmark, Check, Code2, ExternalLink, LayoutGrid, Link2, List, RotateCw, X } from 'lucide-react';
+import { ArrowUpRight, Bookmark, Bot, Check, Code2, ExternalLink, LayoutGrid, Link2, List, RotateCw, X } from 'lucide-react';
 import { PROJECTS, type ProjectCategory, type ProjectItem } from '../data/portfolioData';
 import { ProjectSimCanvas } from './ProjectSimCanvas';
+import { AgenticBuildView } from './AgenticBuildView';
 
 const CATEGORIES: ProjectCategory[] = ['All', 'AI & Agents', '3D & Simulation', 'Full-Stack', 'Research & IoT'];
 
@@ -12,7 +13,7 @@ interface WorkArchiveProps {
 }
 
 export function WorkArchive({ selectedProject, onSelectProject }: WorkArchiveProps) {
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'grid' | 'agentic'>('list');
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
@@ -35,8 +36,11 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
     }
   };
 
-  // Dennis Snellenberg cursor-tracking preview modal refs
+  // Dennis Snellenberg cursor-tracking preview + Motion Trail ghost layers
   const modalRef = useRef<HTMLDivElement>(null);
+  const trail1Ref = useRef<HTMLDivElement>(null);
+  const trail2Ref = useRef<HTMLDivElement>(null);
+  const trail3Ref = useRef<HTMLDivElement>(null);
   const cursorPillRef = useRef<HTMLDivElement>(null);
 
   const filteredProjects =
@@ -45,17 +49,32 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
   useEffect(() => {
     if (viewMode !== 'list') return;
     const modal = modalRef.current;
+    const t1 = trail1Ref.current;
+    const t2 = trail2Ref.current;
+    const t3 = trail3Ref.current;
     const pill = cursorPillRef.current;
     if (!modal || !pill) return;
 
-    const xMoveModal = gsap.quickTo(modal, 'left', { duration: 0.55, ease: 'power3' });
-    const yMoveModal = gsap.quickTo(modal, 'top', { duration: 0.55, ease: 'power3' });
-    const xMovePill = gsap.quickTo(pill, 'left', { duration: 0.32, ease: 'power3' });
-    const yMovePill = gsap.quickTo(pill, 'top', { duration: 0.32, ease: 'power3' });
+    const xMoveModal = gsap.quickTo(modal, 'left', { duration: 0.42, ease: 'power3' });
+    const yMoveModal = gsap.quickTo(modal, 'top', { duration: 0.42, ease: 'power3' });
+    const xT1 = t1 ? gsap.quickTo(t1, 'left', { duration: 0.58, ease: 'power3' }) : null;
+    const yT1 = t1 ? gsap.quickTo(t1, 'top', { duration: 0.58, ease: 'power3' }) : null;
+    const xT2 = t2 ? gsap.quickTo(t2, 'left', { duration: 0.76, ease: 'power3' }) : null;
+    const yT2 = t2 ? gsap.quickTo(t2, 'top', { duration: 0.76, ease: 'power3' }) : null;
+    const xT3 = t3 ? gsap.quickTo(t3, 'left', { duration: 0.96, ease: 'power3' }) : null;
+    const yT3 = t3 ? gsap.quickTo(t3, 'top', { duration: 0.96, ease: 'power3' }) : null;
+    const xMovePill = gsap.quickTo(pill, 'left', { duration: 0.28, ease: 'power3' });
+    const yMovePill = gsap.quickTo(pill, 'top', { duration: 0.28, ease: 'power3' });
 
     const onMouseMove = (e: MouseEvent) => {
       xMoveModal(e.clientX);
       yMoveModal(e.clientY);
+      xT1?.(e.clientX);
+      yT1?.(e.clientY);
+      xT2?.(e.clientX);
+      yT2?.(e.clientY);
+      xT3?.(e.clientX);
+      yT3?.(e.clientY);
       xMovePill(e.clientX);
       yMovePill(e.clientY);
     };
@@ -110,8 +129,8 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
             </h2>
           </div>
 
-          {/* Toggle between List View and Gallery Grid */}
-          <div className="inline-flex w-fit items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1">
+          {/* Toggle between List View, Gallery Grid, and Agentic Build */}
+          <div className="inline-flex w-fit flex-wrap items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1">
             <button
               type="button"
               onClick={() => {
@@ -137,6 +156,19 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span>Gallery Grid</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('agentic');
+                setHoveredIndex(null);
+              }}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all ${
+                viewMode === 'agentic' ? 'bg-[#455CE9] text-white shadow-sm' : 'text-white/65 hover:text-white'
+              }`}
+            >
+              <Bot className="h-3.5 w-3.5" />
+              <span>Agentic Build</span>
             </button>
           </div>
         </div>
@@ -167,8 +199,10 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
           </div>
         </div>
 
-        {/* ===== VIEW 1: LIST VIEW (Desktop rows + Mobile inline simulation tiles) ===== */}
-        {viewMode === 'list' ? (
+        {/* ===== VIEW 1: LIST VIEW / AGENTIC BUILD / GALLERY GRID ===== */}
+        {viewMode === 'agentic' ? (
+          <AgenticBuildView projects={filteredProjects} onSelectProject={onSelectProject} />
+        ) : viewMode === 'list' ? (
           <div className="border-t border-white/10">
             {filteredProjects.map((project, idx) => {
               const isHovered = hoveredIndex === idx;
@@ -364,9 +398,39 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
         )}
       </div>
 
-      {/* ===== FLOATING STACKED PREVIEW (Desktop List View) ===== */}
+      {/* ===== FLOATING STACKED PREVIEW + MOTION TRAIL GHOSTS (Desktop List View) ===== */}
       {viewMode === 'list' && (
         <>
+          {/* 3 Staggered Motion Trail Ghost Layers */}
+          {[
+            { ref: trail3Ref, opacity: 'opacity-20', scale: 'scale-[0.82]', rot: '-rotate-6', z: 'z-[35]', idxOffset: 2 },
+            { ref: trail2Ref, opacity: 'opacity-35', scale: 'scale-[0.88]', rot: 'rotate-3', z: 'z-[37]', idxOffset: 1 },
+            { ref: trail1Ref, opacity: 'opacity-55', scale: 'scale-[0.94]', rot: '-rotate-2', z: 'z-[39]', idxOffset: 0 },
+          ].map((trail, tIdx) => {
+            const targetIdx =
+              hoveredIndex !== null ? (hoveredIndex + trail.idxOffset) % Math.max(1, filteredProjects.length) : 0;
+            const ghostProject = filteredProjects[targetIdx];
+            return (
+              <div
+                key={tIdx}
+                ref={trail.ref}
+                className={`pointer-events-none fixed top-0 left-0 ${trail.z} hidden h-[320px] w-[360px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-white/15 shadow-xl transition-[opacity,transform] duration-300 lg:block ${
+                  hoveredIndex !== null ? `${trail.opacity} ${trail.scale} ${trail.rot}` : 'scale-0 opacity-0'
+                }`}
+                style={{ backgroundColor: ghostProject?.bgTone ?? '#111215' }}
+              >
+                {ghostProject && (
+                  <div
+                    className="h-full w-full opacity-80"
+                    style={{
+                      background: `radial-gradient(circle at 40% 40%, ${ghostProject.accentFrom}66, ${ghostProject.accentTo}22, ${ghostProject.bgTone})`,
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
+
           <div
             ref={modalRef}
             className={`pointer-events-none fixed top-0 left-0 z-40 hidden h-[320px] w-[360px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-white/15 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.76,0,0.24,1)] lg:block ${
