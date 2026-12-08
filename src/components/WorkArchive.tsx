@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ArrowUpRight, Bookmark, Check, Code2, ExternalLink, LayoutGrid, Link2, List, X } from 'lucide-react';
+import { ArrowUpRight, Bookmark, Check, Code2, ExternalLink, LayoutGrid, Link2, List, RotateCw, X } from 'lucide-react';
 import { PROJECTS, type ProjectCategory, type ProjectItem } from '../data/portfolioData';
 import { ProjectSimCanvas } from './ProjectSimCanvas';
 
@@ -16,7 +16,13 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
+  const [flippedIds, setFlippedIds] = useState<Record<string, boolean>>({});
   const [linkCopied, setLinkCopied] = useState(false);
+
+  const toggleFlip = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    setFlippedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleCopyShareLink = async (id: string) => {
     try {
@@ -212,74 +218,146 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
             })}
           </div>
         ) : (
-          /* ===== VIEW 2: DARK GALLERY CARD GRID ===== */
+          /* ===== VIEW 2: DARK GALLERY CARD GRID WITH 3D FLIP ===== */
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredProjects.map((project) => {
               const isSaved = !!savedIds[project.id];
+              const isFlipped = !!flippedIds[project.id];
               return (
-                <article
-                  key={project.id}
-                  onClick={() => onSelectProject(project)}
-                  className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#14161F] transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:shadow-2xl"
-                >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0B0C10]">
-                    <ProjectSimCanvas
-                      visualType={project.visualType}
-                      accentFrom={project.accentFrom}
-                      accentTo={project.accentTo}
-                      bgTone={project.bgTone}
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                <div key={project.id} className="perspective-1200 h-[355px]">
+                  <article
+                    onClick={() => (isFlipped ? setFlippedIds((p) => ({ ...p, [project.id]: false })) : onSelectProject(project))}
+                    className={`preserve-3d relative h-full w-full cursor-pointer transition-transform duration-700 ease-[cubic-bezier(0.34,1.3,0.64,1)] ${
+                      isFlipped ? 'rotate-y-180' : 'hover:-translate-y-1'
+                    }`}
+                  >
+                    {/* FRONT FACE */}
+                    <div className="backface-hidden group absolute inset-0 flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#14161F] hover:border-white/20 hover:shadow-2xl">
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0B0C10]">
+                        <ProjectSimCanvas
+                          visualType={project.visualType}
+                          accentFrom={project.accentFrom}
+                          accentTo={project.accentTo}
+                          bgTone={project.bgTone}
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
 
-                    <button
-                      type="button"
-                      onClick={(e) => toggleSave(e, project.id)}
-                      aria-label="Bookmark project"
-                      className={`absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition-all duration-300 ${
-                        isSaved
-                          ? 'bg-[#455CE9] text-white opacity-100'
-                          : 'bg-black/55 text-white opacity-0 group-hover:opacity-100 hover:bg-black'
-                      }`}
-                    >
-                      <Bookmark className="h-4 w-4" fill={isSaved ? 'currentColor' : 'none'} />
-                    </button>
-
-                    <a
-                      href={project.liveUrl || project.githubUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={`Open ${project.title}`}
-                      className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#111111] shadow-md transition-transform duration-300 hover:scale-110"
-                    >
-                      <ArrowUpRight className="h-4 w-4" />
-                    </a>
-
-                    <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 font-mono text-[10px] text-white/90 backdrop-blur-md">
-                      {project.category}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="font-display text-lg font-semibold text-white">{project.title}</h3>
-                        <span className="font-mono text-[11px] text-white/45">{project.year}</span>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/60">{project.tagline}</p>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {project.stack.slice(0, 3).map((t) => (
-                        <span
-                          key={t}
-                          className="rounded-md bg-white/6 px-2 py-0.5 font-mono text-[10px] text-white/75"
+                        <button
+                          type="button"
+                          onClick={(e) => toggleSave(e, project.id)}
+                          aria-label="Bookmark project"
+                          className={`absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition-all duration-300 ${
+                            isSaved
+                              ? 'bg-[#455CE9] text-white opacity-100'
+                              : 'bg-black/55 text-white opacity-0 group-hover:opacity-100 hover:bg-black'
+                          }`}
                         >
-                          {t}
+                          <Bookmark className="h-4 w-4" fill={isSaved ? 'currentColor' : 'none'} />
+                        </button>
+
+                        {/* 3D Flip Specs Button */}
+                        <button
+                          type="button"
+                          onClick={(e) => toggleFlip(e, project.id)}
+                          aria-label={`Flip ${project.title} specs`}
+                          className="liquid-glass absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] text-white/90 transition-colors hover:bg-[#455CE9]"
+                        >
+                          <RotateCw className="h-3 w-3" />
+                          <span>Specs</span>
+                        </button>
+
+                        <a
+                          href={project.liveUrl || project.githubUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`Open ${project.title}`}
+                          className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#111111] shadow-md transition-transform duration-300 hover:scale-110"
+                        >
+                          <ArrowUpRight className="h-4 w-4" />
+                        </a>
+
+                        <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-2.5 py-1 font-mono text-[10px] text-white/90 backdrop-blur-md">
+                          {project.category}
                         </span>
-                      ))}
+                      </div>
+
+                      <div className="flex flex-1 flex-col justify-between p-4">
+                        <div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h3 className="font-display text-lg font-semibold text-white">{project.title}</h3>
+                            <span className="font-mono text-[11px] text-white/45">{project.year}</span>
+                          </div>
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/60">{project.tagline}</p>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {project.stack.slice(0, 3).map((t) => (
+                            <span
+                              key={t}
+                              className="rounded-md bg-white/6 px-2 py-0.5 font-mono text-[10px] text-white/75"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </article>
+
+                    {/* BACK FACE (3D Flipped Architecture Specs) */}
+                    <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-2xl border border-[#455CE9]/40 bg-[#10131E] p-5 shadow-2xl">
+                      <div>
+                        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                          <div>
+                            <span className="font-mono text-[10px] tracking-wider text-[#60A5FA] uppercase">
+                              Architecture Specs
+                            </span>
+                            <h3 className="font-display text-lg font-semibold text-white">{project.title}</h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => toggleFlip(e, project.id)}
+                            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white hover:bg-white/20"
+                          >
+                            <RotateCw className="h-3 w-3" />
+                            <span>Front</span>
+                          </button>
+                        </div>
+
+                        <ul className="mt-3 space-y-2 text-xs leading-relaxed text-white/75">
+                          {project.highlights.slice(0, 2).map((h) => (
+                            <li key={h} className="flex gap-2">
+                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#455CE9]" />
+                              <span className="line-clamp-3">{h}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="space-y-3 border-t border-white/10 pt-3">
+                        <div className="flex flex-wrap gap-1">
+                          {project.stack.slice(0, 5).map((t) => (
+                            <span
+                              key={t}
+                              className="rounded-md bg-white/8 px-2 py-0.5 font-mono text-[10px] text-white/80"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectProject(project);
+                          }}
+                          className="w-full rounded-full bg-[#455CE9] py-2 text-xs font-medium text-white transition-colors hover:bg-[#334BD3]"
+                        >
+                          Open Full Case Study ↗
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </div>
               );
             })}
           </div>
@@ -346,7 +424,7 @@ export function WorkArchive({ selectedProject, onSelectProject }: WorkArchivePro
             aria-modal="true"
             aria-label={selectedProject.title}
             onClick={(e) => e.stopPropagation()}
-            className="grid max-h-[90vh] w-full max-w-5xl grid-cols-1 overflow-y-auto rounded-3xl border border-white/15 bg-[#12141C] text-white shadow-2xl md:grid-cols-12 md:overflow-hidden"
+            className="animate-genie grid max-h-[90vh] w-full max-w-5xl grid-cols-1 overflow-y-auto rounded-3xl border border-white/15 bg-[#12141C] text-white shadow-2xl md:grid-cols-12 md:overflow-hidden"
           >
             <aside className="flex flex-col justify-between border-b border-white/10 p-6 md:col-span-5 md:overflow-y-auto md:border-r md:border-b-0 md:p-8">
               <div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import gsap from 'gsap';
 import { ArrowDownRight, Sparkles } from 'lucide-react';
 import { PROFILE } from '../data/portfolioData';
 import { HeroSimCanvas, type HeroSimMode } from './HeroSimCanvas';
@@ -18,6 +19,15 @@ const SIM_MODES: { id: HeroSimMode; label: string; shortLabel: string }[] = [
 
 export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
   const [simMode, setSimMode] = useState<HeroSimMode>('liquid');
+
+  // Object Click Momentum on the 3D spinning globe
+  const kickGlobe = (el: HTMLElement) => {
+    gsap.fromTo(
+      el,
+      { rotate: 0, scale: 1.24 },
+      { rotate: 360, scale: 1, duration: 0.9, ease: 'elastic.out(1, 0.4)' }
+    );
+  };
 
   return (
     <section
@@ -117,8 +127,16 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
 
       {/* DESKTOP-ONLY Middle Row (Location badge lifted higher so portrait stays balanced) */}
       <div className="relative z-20 hidden items-start justify-between gap-8 md:flex">
-        {/* Location Hanger Pill — positioned higher up */}
-        <div className="-mt-12 inline-flex w-fit items-center gap-4 rounded-r-full bg-[#1C1D20]/88 py-2.5 pr-3.5 pl-8 shadow-2xl ring-1 ring-white/12 backdrop-blur-md">
+        {/* Location Hanger Pill — positioned higher up + clickable momentum globe */}
+        <button
+          type="button"
+          onClick={(e) => {
+            const globe = e.currentTarget.querySelector('.globe-wrap') as HTMLElement | null;
+            if (globe) kickGlobe(globe);
+          }}
+          title="Click to spin globe"
+          className="-mt-12 inline-flex w-fit cursor-pointer items-center gap-4 rounded-r-full bg-[#1C1D20]/88 py-2.5 pr-3.5 pl-8 text-left shadow-2xl ring-1 ring-white/12 backdrop-blur-md transition-transform active:scale-95"
+        >
           <div className="text-xs leading-snug font-medium text-white/85">
             <div>Located in</div>
             <div className="text-white">Chennai, India</div>
@@ -133,7 +151,7 @@ export function HeroSection({ onNavigate, onOpenMenu }: HeroSectionProps) {
               <div className="globe-lat-bot" />
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Right Side: Role + Desktop WebGL Simulation Switcher */}
         <div className="flex flex-col items-end gap-5 pr-12">
