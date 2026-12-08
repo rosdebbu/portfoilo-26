@@ -82,7 +82,7 @@ export function ContactModal({ open, onClose }: ContactModalProps) {
         aria-modal="true"
         aria-label="Get in touch with Debjit Das"
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/15 bg-[#12141B] p-6 text-white shadow-2xl sm:p-8"
+        className="animate-genie relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/15 bg-[#12141B] p-6 text-white shadow-2xl sm:p-8"
       >
         {/* Top bar */}
         <div className="flex items-start justify-between gap-4">
