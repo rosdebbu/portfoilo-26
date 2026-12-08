@@ -344,7 +344,27 @@ export function HeroSimCanvas({ mode, imageSrc, revealImageSrc }: HeroSimCanvasP
       pushTrailPoint(targetMouse.x, targetMouse.y, 1.15);
     };
 
-    const handlePointerMove = (e: PointerEvent) => updateFromCoords(e.clientX, e.clientY);
+    const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' || e.buttons > 0) {
+        updateFromCoords(e.clientX, e.clientY);
+      }
+    };
+    const handlePointerDown = (e: PointerEvent) => {
+      const rect = container.getBoundingClientRect();
+      if (e.clientY < rect.top || e.clientY > rect.bottom) return;
+      const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(rect.width, 1)));
+      const ny = Math.max(0, Math.min(1, 1.0 - (e.clientY - rect.top) / Math.max(rect.height, 1)));
+      targetMouse.x = nx;
+      targetMouse.y = ny;
+      lastInteractionAt = performance.now();
+      // Force a rich liquid splash on click/tap
+      trailHead = (trailHead + 1) % TRAIL_COUNT;
+      trailVecs[trailHead].set(nx, ny, 1.35);
+      lastSpawnPos = { x: nx, y: ny };
+    };
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 0) updateFromCoords(e.touches[0].clientX, e.touches[0].clientY);
+    };
     const handleTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0) updateFromCoords(e.touches[0].clientX, e.touches[0].clientY);
     };
@@ -358,6 +378,8 @@ export function HeroSimCanvas({ mode, imageSrc, revealImageSrc }: HeroSimCanvasP
     };
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
     window.addEventListener('touchmove', handleTouchMove, { passive: true });
     window.addEventListener('resize', handleResize);
 
@@ -368,13 +390,10 @@ export function HeroSimCanvas({ mode, imageSrc, revealImageSrc }: HeroSimCanvasP
       rafId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
 
-      // Gentle autonomous organic drift when idle so mobile & first-load look alive
-      if (performance.now() - lastInteractionAt > 2600) {
-        targetMouse.x = 0.5 + Math.sin(elapsed * 0.55) * 0.18;
-        targetMouse.y = 0.54 + Math.cos(elapsed * 0.42) * 0.14;
-        if (Math.sin(elapsed * 2.4) > 0.65) {
-          pushTrailPoint(targetMouse.x, targetMouse.y, 0.85);
-        }
+      // Gentle parallax drift only for non-liquid shaders; Liquid Reveal stays pure until clicked/touched
+      if (performance.now() - lastInteractionAt > 2600 && modeRef.current < 3.5) {
+        targetMouse.x = 0.5 + Math.sin(elapsed * 0.55) * 0.14;
+        targetMouse.y = 0.54 + Math.cos(elapsed * 0.42) * 0.1;
       }
 
       currentMouse.x += (targetMouse.x - currentMouse.x) * 0.1;
@@ -399,6 +418,8 @@ export function HeroSimCanvas({ mode, imageSrc, revealImageSrc }: HeroSimCanvasP
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('touchstart', handleTouchStart);
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('resize', handleResize);
       geometry.dispose();
