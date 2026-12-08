@@ -111,15 +111,15 @@ export const PROJECTS: ProjectItem[] = [
     year: '2026',
     period: 'Nov 2026',
     summary:
-      '3rd Place Winner at NASA Space Apps Challenge Chennai — harmonizing 26 years of cross-sensor NASA MODIS and VIIRS FIRMS satellite fire data into an interactive calendar and globe.',
+      'Global Nominee at NASA Space Apps Challenge 2026 — harmonizing 26 years of cross-sensor NASA MODIS and VIIRS FIRMS satellite fire data into an interactive calendar and globe.',
     highlights: [
-      'Won 3rd Place at NASA Space Apps Challenge Chennai (Team HighOnCode).',
+      'Selected as Global Nominee at NASA Space Apps Challenge 2026 (Team HighOnCode).',
       'Cross-sensor harmonization unifying MODIS and VIIRS orbital fire detections across 26 years.',
       'Interactive temporal calendar and geospatial fire-intensity visualization deployed on Vercel.',
     ],
     stack: ['Python', 'NASA FIRMS', 'MODIS / VIIRS', 'Web Visualization', 'Vercel'],
     metrics: [
-      { label: 'Award', value: '3rd Place NASA' },
+      { label: 'Award', value: 'Global Nominee' },
       { label: 'Span', value: '26 Years Data' },
     ],
     githubUrl: 'https://github.com/rosdebbu/GeoHarmonix',
@@ -258,7 +258,7 @@ export const SKILLS_GROUPS = [
 export const ACHIEVEMENTS = [
   {
     year: '2026',
-    title: '3rd Place — NASA Space Apps Challenge, Chennai',
+    title: 'Global Nominee — NASA Space Apps Challenge 2026',
     detail: 'Team HighOnCode · Built GeoHarmonix harmonizing 26 years of MODIS & VIIRS fire data.',
   },
   {

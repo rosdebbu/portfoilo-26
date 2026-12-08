@@ -1,18 +1,55 @@
-import { ArrowUpRight, FileText } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowUpRight, FileText, Sparkles } from 'lucide-react';
 import { ACHIEVEMENTS, PROFILE, SKILLS_GROUPS } from '../data/portfolioData';
+import { CountUpNumber } from './CountUpNumber';
+
+gsap.registerPlugin(ScrollTrigger);
+
+const PORTRAIT_LAYERS = [
+  { src: PROFILE.photo, pos: 'object-[center_22%]', tag: 'Day · Studio' },
+  { src: '/photo-night.jpg', pos: 'object-[center_42%]', tag: 'Night · Street' },
+  { src: '/gallery/shot-06.jpg', pos: 'object-center', tag: 'Lens · Nature' },
+];
 
 const SPEC_ROWS = [
   { k: 'name', v: PROFILE.name },
   { k: 'university', v: `${PROFILE.university} (${PROFILE.gradYear})` },
   { k: 'cgpa', v: PROFILE.cgpa },
   { k: 'focus', v: 'Full-Stack · AI · CFD (OpenFOAM)' },
-  { k: 'award', v: '3rd Place · NASA Space Apps Chennai' },
+  { k: 'award', v: 'Global Nominee · NASA Space Apps 2026' },
   { k: 'status', v: 'open to internships', live: true },
 ];
 
 export function EditorialAbout() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [layerIdx, setLayerIdx] = useState(0);
+
+  const currentLayer = PORTRAIT_LAYERS[layerIdx];
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.about-portrait-clip',
+        { clipPath: 'inset(18% 0% 18% 0% round 16px)' },
+        {
+          clipPath: 'inset(0% 0% 0% 0% round 16px)',
+          duration: 1.0,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.about-portrait-clip',
+            start: 'top 82%',
+            once: true,
+          },
+        }
+      );
+    }, sectionRef);
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <section id="about" className="relative bg-[#13151E] px-5 py-20 text-white md:px-16 md:py-28">
+    <section id="about" ref={sectionRef} className="relative bg-[#13151E] px-5 py-20 text-white md:px-16 md:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="grid grid-cols-1 gap-12 md:grid-cols-12">
           <div className="md:col-span-5">
@@ -22,19 +59,30 @@ export function EditorialAbout() {
             <h2 className="font-display text-4xl font-medium tracking-[-0.03em] text-white sm:text-5xl">
               Built on rigor,
               <br />
-              <span className="text-white/60">shipped with craft.</span>
+              <span className="font-editorial text-[1.18em] text-white/80">shipped with craft.</span>
             </h2>
 
-            {/* Portrait Card */}
-            <div className="mt-8 overflow-hidden rounded-2xl border border-white/12 bg-[#0D0F16]">
-              <img
-                src={PROFILE.photo}
-                alt={PROFILE.name}
-                className="aspect-[4/3] w-full object-cover object-[center_22%] grayscale transition-all duration-700 hover:scale-105 hover:grayscale-0"
-              />
+            {/* Clean Portrait Card (no circular overlay — click to cycle portrait) */}
+            <div className="about-portrait-clip mt-8 overflow-hidden rounded-2xl border border-white/12 bg-[#0D0F16]">
+              <div
+                onClick={() => setLayerIdx((i) => (i + 1) % PORTRAIT_LAYERS.length)}
+                className="group relative aspect-[4/3] w-full cursor-pointer overflow-hidden select-none"
+              >
+                <img
+                  src={currentLayer.src}
+                  alt={`${PROFILE.name} — ${currentLayer.tag}`}
+                  className={`h-full w-full object-cover ${currentLayer.pos} grayscale transition-all duration-700 group-hover:scale-105 group-hover:grayscale-0`}
+                />
+                <div className="liquid-glass pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] text-white/90">
+                  <Sparkles className="h-3 w-3 text-[#60A5FA]" />
+                  <span>{currentLayer.tag} · Tap to switch</span>
+                </div>
+              </div>
               <div className="flex items-center justify-between px-4 py-3 text-xs text-white/65">
                 <span className="font-medium text-white">{PROFILE.university}</span>
-                <span className="font-mono text-[#60A5FA]">CGPA {PROFILE.cgpa}</span>
+                <span className="font-mono text-[#60A5FA]">
+                  CGPA <CountUpNumber value={PROFILE.cgpa} />
+                </span>
               </div>
             </div>
 
@@ -67,7 +115,7 @@ export function EditorialAbout() {
               href={PROFILE.resumePdf}
               target="_blank"
               rel="noreferrer"
-              className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-5 py-2.5 text-xs font-medium text-white transition-colors hover:border-[#455CE9] hover:bg-[#455CE9]"
+              className="light-sweep mt-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-5 py-2.5 text-xs font-medium text-white transition-colors hover:border-[#455CE9] hover:bg-[#455CE9]"
             >
               <FileText className="h-3.5 w-3.5" />
               <span>Download Full Resume PDF</span>
